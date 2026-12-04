@@ -1,0 +1,6 @@
+# Loan Income Qualification Tool - Python Dependencies
+# Core (Tier 1, Tier 2, and synthetic Tier 3 PDFs) uses the Python 3.8+ standard library only.
+# No third-party packages are required to run the calculator, CLI, or unit tests.
+
+# Optional: enables reading compressed external paystub/W-2 PDFs in Tier 3
+pypdf>=4.0.0
