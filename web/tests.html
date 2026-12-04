@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Loan Income Qualification Tool — Automated Tests</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 820px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .summary { padding: 1rem; border-radius: 8px; font-weight: 600; margin-bottom: 1.25rem; }
+    .summary.pass { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .summary.fail { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .test { padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 0.5rem; background: #fff; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.5rem; border-radius: 4px; }
+    .badge.pass { background: #dcfce7; color: #166534; }
+    .badge.fail { background: #fee2e2; color: #991b1b; }
+    .detail { font-size: 0.85rem; color: #475569; margin-top: 0.25rem; }
+  </style>
+</head>
+<body>
+  <h1>Automated Test Suite</h1>
+  <div id="summary" class="summary">Running tests...</div>
+  <div id="results"></div>
+
+  <script src="benchmarks.js"></script>
+  <script src="calculator.js"></script>
+  <script>
+    const tests = [];
+    function test(name, fn) {
+      try {
+        fn();
+        tests.push({ name, passed: true });
+      } catch (err) {
+        tests.push({ name, passed: false, error: err.message });
+      }
+    }
+
+    function assertEqual(actual, expected, msg = '') {
+      if (actual !== expected) {
+        throw new Error(`${msg} Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+      }
+    }
+
+    function assertTrue(cond, msg = '') {
+      if (!cond) throw new Error(msg || 'Expected condition to be true');
+    }
+
+    // --- TIER 1 TESTS ---
+    test('Tier 1: Hourly pay converts correctly with hoursPerWeek', () => {
+      const res = calculateMonthlyIncomeItem({ type: 'base', amount: 30, frequency: 'hourly', hoursPerWeek: 40 });
+      assertTrue(res.valid, 'Should be valid');
+      assertEqual(res.monthlyAmount, 5200);
+      assertTrue(res.formula.includes('5200.00/mo'), 'Formula should show monthly result');
+    });
+
+    test('Tier 1: Weekly, bi-weekly, semi-monthly, monthly, annual frequencies', () => {
+      assertEqual(calculateMonthlyIncomeItem({ type: 'base', amount: 1000, frequency: 'weekly' }).monthlyAmount, 4333.33);
+      assertEqual(calculateMonthlyIncomeItem({ type: 'base', amount: 2000, frequency: 'bi-weekly' }).monthlyAmount, 4333.33);
+      assertEqual(calculateMonthlyIncomeItem({ type: 'base', amount: 2500, frequency: 'semi-monthly' }).monthlyAmount, 5000);
+      assertEqual(calculateMonthlyIncomeItem({ type: 'rental', amount: 1500, frequency: 'monthly' }).monthlyAmount, 1500);
+      assertEqual(calculateMonthlyIncomeItem({ type: 'bonus', amount: 12000, frequency: 'annual' }).monthlyAmount, 1000);
+    });
+
+    test('Tier 1: Total qualifying monthly income sums multiple items', () => {
+      const res = calculateQualifyingIncome([
+        { type: 'base', amount: 72000, frequency: 'annual' },
+        { type: 'rental', amount: 1200, frequency: 'monthly' },
+        { type: 'overtime', amount: 500, frequency: 'semi-monthly' }
+      ]);
+      assertTrue(res.valid);
+      assertEqual(res.totalMonthlyIncome, 8200);
+      assertEqual(res.breakdown.length, 3);
+    });
+
+    test('Tier 1: Rejects negative amount', () => {
+      const res = calculateMonthlyIncomeItem({ type: 'base', amount: -500, frequency: 'monthly' });
+      assertEqual(res.valid, false);
+      assertTrue(res.error.toLowerCase().includes('non-negative'));
+    });
+
+    test('Tier 1: Rejects unknown frequency', () => {
+      const res = calculateMonthlyIncomeItem({ type: 'base', amount: 1000, frequency: 'daily' });
+      assertEqual(res.valid, false);
+      assertTrue(res.error.toLowerCase().includes('unknown frequency'));
+    });
+
+    test('Tier 1: Rejects missing hours for hourly pay', () => {
+      const res = calculateMonthlyIncomeItem({ type: 'base', amount: 25, frequency: 'hourly' });
+      assertEqual(res.valid, false);
+      assertTrue(res.error.toLowerCase().includes('hours per week'));
+    });
+
+    // --- TIER 2 TESTS ---
+    test('Tier 2: Variable income uses 24-month average when growing or flat', () => {
+      const res = calculateMonthlyIncomeItem({ type: 'bonus', year1Amount: 12000, year2Amount: 18000 });
+      assertTrue(res.valid);
+      assertEqual(res.monthlyAmount, 1250);
+      assertEqual(res.declining, false);
+    });
+
+    test('Tier 2: Variable income uses most recent year only and flags declining', () => {
+      const res = calculateMonthlyIncomeItem({ type: 'commission', year1Amount: 24000, year2Amount: 12000 });
+      assertTrue(res.valid);
+      assertEqual(res.monthlyAmount, 1000);
+      assertEqual(res.declining, true);
+      assertTrue(res.warning.toLowerCase().includes('declining'));
+    });
+
+    test('Tier 2: DTI calculation flags > 45%', () => {
+      const ok = calculateDTI([{ name: 'Mortgage', amount: 2000 }], 6000);
+      assertEqual(ok.dtiPercent, 33.33);
+      assertEqual(ok.flagged, false);
+
+      const high = calculateDTI([{ name: 'Mortgage', amount: 2200 }, { name: 'Auto', amount: 600 }], 6000);
+      assertEqual(high.dtiPercent, 46.67);
+      assertEqual(high.flagged, true);
+      assertTrue(high.warning.includes('45.0%'));
+    });
+
+    test('Tier 2: Benchmark check flags < p10, > p90, and > 2x local median', () => {
+      const low = checkBenchmarks(50000, 'Software Developer', 'Austin, TX', BLS_OCCUPATIONS, ACS_LOCATIONS);
+      assertTrue(low.flags.some(f => f.includes('below the 10th percentile')));
+
+      const high = checkBenchmarks(220000, 'Software Developer', 'Austin, TX', BLS_OCCUPATIONS, ACS_LOCATIONS);
+      assertTrue(high.flags.some(f => f.includes('above the 90th percentile')));
+      assertTrue(high.flags.some(f => f.includes('more than 2× the local median')));
+    });
+
+    // Render results
+    const passedCount = tests.filter(t => t.passed).length;
+    const summaryEl = document.getElementById('summary');
+    summaryEl.textContent = `${passedCount} / ${tests.length} tests passed`;
+    summaryEl.className = `summary ${passedCount === tests.length ? 'pass' : 'fail'}`;
+
+    const resultsEl = document.getElementById('results');
+    tests.forEach(t => {
+      const div = document.createElement('div');
+      div.className = 'test';
+      div.innerHTML = `
+        <div>
+          <div><strong>${t.name}</strong></div>
+          ${t.error ? `<div class="detail">${t.error}</div>` : ''}
+        </div>
+        <span class="badge ${t.passed ? 'pass' : 'fail'}">${t.passed ? 'PASS' : 'FAIL'}</span>
+      `;
+      resultsEl.appendChild(div);
+    });
+  </script>
+</body>
+</html>

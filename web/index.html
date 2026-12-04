@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Loan Income Qualification Tool</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger-bg: #fef2f2;
+      --danger-text: #991b1b;
+      --danger-border: #fca5a5;
+      --warn-bg: #fffbeb;
+      --warn-text: #92400e;
+      --warn-border: #fcd34d;
+      --ok-bg: #f0fdf4;
+      --ok-text: #166534;
+      --ok-border: #86efac;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 1.5rem;
+      line-height: 1.45;
+    }
+    .container { max-width: 1050px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 0.25rem; }
+    .presets { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    button:hover { background: #f8fafc; }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.primary:hover { background: var(--primary-hover); }
+    button.danger { color: var(--danger-text); border-color: var(--danger-border); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+    .card h2 { margin: 0 0 0.85rem 0; font-size: 1.1rem; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem; }
+    input, select {
+      width: 100%;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.6rem; align-items: end; margin-bottom: 0.75rem; }
+    .item-box {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+    .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem; margin-bottom: 1rem; }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0.85rem;
+    }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .kpi .value { font-size: 1.45rem; font-weight: 700; margin-top: 0.2rem; }
+    .alert {
+      padding: 0.65rem 0.9rem;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      margin-bottom: 0.5rem;
+      border: 1px solid;
+    }
+    .alert.danger { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger-border); }
+    .alert.warn { background: var(--warn-bg); color: var(--warn-text); border-color: var(--warn-border); }
+    .alert.ok { background: var(--ok-bg); color: var(--ok-text); border-color: var(--ok-border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid #e2e8f0; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; }
+    .formula { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: #334155; }
+    .hidden { display: none; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .no-print { display: none !important; }
+      .card { border: 1px solid #ccc; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Loan Income Qualification Tool</h1>
+        <div class="subtitle">Underwriter Income Normalization, DTI &amp; Public Benchmark Check (BLS OEWS + US Census ACS)</div>
+      </div>
+      <div class="presets no-print">
+        <button onclick="loadPreset('dev')">Preset: Software Dev + Bonus</button>
+        <button onclick="loadPreset('nurse')">Preset: Nurse + Overtime</button>
+        <button onclick="loadPreset('highDti')">Preset: High DTI / Outlier</button>
+        <button class="primary" onclick="window.print()">Print / Save PDF</button>
+      </div>
+    </header>
+
+    <div class="grid no-print">
+      <!-- Left: Applicant & Income -->
+      <div>
+        <div class="card">
+          <h2>1. Applicant &amp; Benchmark Profile</h2>
+          <div class="row">
+            <div>
+              <label for="occupation">Occupation (BLS OEWS)</label>
+              <select id="occupation" onchange="recalculate()"></select>
+            </div>
+            <div>
+              <label for="location">Location (US Census ACS)</label>
+              <select id="location" onchange="recalculate()"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+            <h2 style="margin:0;">2. Income Items</h2>
+            <button class="primary" onclick="addIncomeItem()">+ Add Income</button>
+          </div>
+          <div id="incomeList"></div>
+        </div>
+      </div>
+
+      <!-- Right: Monthly Debts -->
+      <div>
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+            <h2 style="margin:0;">3. Monthly Debt Payments (DTI)</h2>
+            <button onclick="addDebtItem()">+ Add Debt</button>
+          </div>
+          <div id="debtList"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Underwriter 1-Minute Summary Report -->
+    <div class="card" id="reportCard">
+      <h2>Underwriter 1-Minute Summary Report</h2>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="label">Qualifying Monthly Income</div>
+          <div class="value" id="kpiMonthly">$0.00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Annualized Qualifying</div>
+          <div class="value" id="kpiAnnual">$0.00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Total Monthly Debt</div>
+          <div class="value" id="kpiDebt">$0.00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Debt-to-Income (DTI)</div>
+          <div class="value" id="kpiDti">0.0%</div>
+        </div>
+      </div>
+
+      <div id="alertsContainer"></div>
+
+      <h3 style="font-size:0.95rem; margin:1rem 0 0.5rem;">Income Calculation Audit Trail</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Type</th>
+            <th>Input</th>
+            <th>Formula Used</th>
+            <th>Monthly</th>
+          </tr>
+        </thead>
+        <tbody id="breakdownBody"></tbody>
+      </table>
+
+      <div id="benchmarkSummary" style="margin-top:1rem; font-size:0.88rem; color:var(--muted);"></div>
+    </div>
+  </div>
+
+  <script src="benchmarks.js"></script>
+  <script src="calculator.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
