@@ -1,5 +1,9 @@
 """Automated unit tests for Loan Income Qualification Engine (Python)."""
 
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
 import unittest
 from loan_qualifier import IncomeItem, DebtItem, calculate_monthly_item, evaluate_application
 

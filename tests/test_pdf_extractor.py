@@ -1,7 +1,10 @@
 """Automated unit tests for Tier 3 (PDF Extractor + YTD Cross-Check)."""
 
-import unittest
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+import unittest
 
 from generate_sample_pdfs import generate_all
 from pdf_extractor import check_ytd_consistency, parse_document_to_income, evaluate_from_pdf, generate_report_pdf
